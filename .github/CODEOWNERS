@@ -1,0 +1,38 @@
+   m# Code Ownership and Review Requirements
+# 
+# This file specifies which team members are responsible for different parts of the codebase
+# and require their approval for PRs affecting those areas.
+#
+# GitHub will use these rules to auto-request reviews from relevant owners.
+#
+# Format: <path> <@username1> <@username2>
+
+# Backend API & Database
+/Back-end/**                    @admin @backend-team
+/Back-end/src/services/**       @admin @backend-lead
+/Back-end/src/routes/**         @admin @backend-lead
+/Back-end/database/**           @admin @db-specialist
+/Back-end/prisma/**             @admin @db-specialist
+
+# Frontend Application
+/my-app/**                      @frontend-lead @frontend-team
+/my-app/app/**                  @frontend-lead
+/my-app/components/**           @frontend-lead
+
+# Configuration & Infrastructure
+/.github/**                     @admin
+/docker-compose.yml            @admin @devops
+/Dockerfile                     @admin @devops
+/.env.example                   @admin @security-lead
+
+# Documentation
+/README.md                      @admin @tech-writer
+/Back-end/README.md            @backend-lead @tech-writer
+/my-app/README.md              @frontend-lead @tech-writer
+
+# Repository Root
+/.gitignore                     @admin
+/package.json                   @admin
+
+# Default Reviewers (for any file not matching above)
+*                               @admin

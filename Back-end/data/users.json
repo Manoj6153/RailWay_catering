@@ -1,0 +1,10 @@
+[
+  {
+    "id": "7a15ee24-1570-4e89-8a0e-101984c14196",
+    "name": "Rajesh Kumar",
+    "email": "rajesh.kumar@irctc.gov.in",
+    "password": "$2b$10$VSgR853sCd9HUXlcqTGjmuj/nmRK74ZEmkzmpkhn64Fw6Z8htORUq",
+    "role": "admin",
+    "createdAt": "2026-02-03T05:49:03.302Z"
+  }
+]

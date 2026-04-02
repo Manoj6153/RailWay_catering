@@ -1,0 +1,246 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// User model (admin, supplier, staff)
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  supplier  Supplier?
+  complaints Complaint[]
+
+  @@index([email])
+}
+
+enum Role {
+  admin
+  supplier
+  staff
+}
+
+// Supplier model
+model Supplier {
+  id               String   @id @default(cuid())
+  supplierId       String   @unique // SUP-XXXXX format
+  name             String
+  location         String
+  status           SupplierStatus @default(pending_approval)
+  hygieneScore     Float    @default(0)
+  contactPerson    String
+  phone            String
+  email            String
+  registrationDate DateTime @default(now())
+  lastInspection   DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  // Relations
+  userId        String  @unique
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents     SupplierDocument[]
+  batches       FoodBatch[]
+  incidents     Incident[]
+
+  @@index([supplierId])
+  @@index([status])
+}
+
+enum SupplierStatus {
+  pending_approval
+  active
+  flagged
+  suspended
+}
+
+// Supplier documents (FSSAI, ISO certs)
+model SupplierDocument {
+  id        String   @id @default(cuid())
+  name      String   // "FSSAI License", "ISO 22000:2018"
+  filePath  String   // Local file path
+  issueDate DateTime
+  expiryDate DateTime
+  status    DocumentStatus @default(valid)
+  uploadedAt DateTime @default(now())
+
+  // Relations
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@index([supplierId])
+  @@index([expiryDate])
+}
+
+enum DocumentStatus {
+  valid
+  expired
+  pending
+}
+
+// Food Batch
+model FoodBatch {
+  id           String   @id @default(cuid())
+  batchId      String   @unique // BATCH-2026-XXXXX
+  supplierId   String
+  supplier     Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  kitchenName  String
+  foodItems    String[] // JSON array as strings
+  prepTime     DateTime
+  expiryTime   DateTime
+  status       BatchStatus @default(prepared)
+  temperature  Float    @default(0)
+  humidity     Float    @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  qrCode       BatchQRCode?
+  tracking     BatchTracking[]
+  complaints   Complaint[]
+  incidents    Incident[]
+
+  @@index([batchId])
+  @@index([supplierId])
+  @@index([status])
+}
+
+enum BatchStatus {
+  prepared
+  quality_check
+  dispatched
+  in_transit
+  received
+  expired
+  discarded
+}
+
+// QR Code data
+model BatchQRCode {
+  id        String   @id @default(cuid())
+  code      String   @unique // Text code like IRCTC-FB001-2026
+  qrImagePath String  // Path to QR image file
+  batchId   String   @unique
+  batch     FoodBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@index([code])
+}
+
+// Batch tracking timeline
+model BatchTracking {
+  id        String   @id @default(cuid())
+  event     String   // "Prepared", "Dispatched", "In Transit", etc.
+  timestamp DateTime @default(now())
+  location  String
+  staffId   String?
+  staffName String?
+  temperature Float?
+  humidity  Float?
+  notes     String?
+
+  // Relations
+  batchId   String
+  batch     FoodBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@index([batchId])
+  @@index([timestamp])
+}
+
+// Passenger complaints
+model Complaint {
+  id        String   @id @default(cuid())
+  title     String
+  description String
+  status    ComplaintStatus @default(open)
+  severity  Severity @default(medium)
+  submittedAt DateTime @default(now())
+  resolvedAt DateTime?
+
+  // Relations
+  batchId   String
+  batch     FoodBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  incidentId String?
+  incident  Incident? @relation(fields: [incidentId], references: [id])
+
+  @@index([batchId])
+  @@index([status])
+}
+
+enum ComplaintStatus {
+  open
+  investigating
+  resolved
+  dismissed
+}
+
+enum Severity {
+  low
+  medium
+  high
+  critical
+}
+
+// Incidents (traced from complaints)
+model Incident {
+  id        String   @id @default(cuid())
+  title     String
+  description String
+  status    IncidentStatus @default(open)
+  severity  Severity @default(medium)
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+
+  // Relations
+  supplierId String
+  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  complaints Complaint[]
+
+  @@index([supplierId])
+  @@index([status])
+}
+
+enum IncidentStatus {
+  open
+  investigating
+  resolved
+  closed
+}
+
+// Dashboard metrics cache
+model DashboardMetrics {
+  id        String   @id @default(cuid())
+  month     Int
+  year      Int
+  totalInspections Int @default(0)
+  passedInspections Int @default(0)
+  failedInspections Int @default(0)
+  warningInspections Int @default(0)
+  totalBatches Int @default(0)
+  deliveredBatches Int @default(0)
+  expiredBatches Int @default(0)
+  averageHygieneScore Float @default(0)
+  totalComplaints Int @default(0)
+  resolvedComplaints Int @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([month, year])
+}
